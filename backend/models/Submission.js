@@ -24,14 +24,7 @@ const SubmissionSchema = new Schema(
     },
 
     // 🔥 file uploads
-    files: [
-      {
-        filename: { type: String },
-        url: { type: String },
-        mimeType: { type: String },
-        size: { type: Number },
-      },
-    ],
+    files: [require("./Attachment")],
 
     submittedAt: {
       type: Date,

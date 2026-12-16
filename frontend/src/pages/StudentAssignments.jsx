@@ -1,155 +1,112 @@
 import { useEffect, useState } from "react";
 import "../styles/StudentAssignments.css";
-import { api } from "../utils/api"; // adjust path if needed
+import { api } from "../utils/api";
+import AssignmentList from "../components/AssignmentList";
+import PropTypes from "prop-types";
+import { FilePicker, FileList } from "../components/AssignmentFiles";
+import { assignmentForm, responseTypes } from "../utils/assignment";
 
-const StudentAssignments = () => {
-  const [assignments, setAssignments] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const [activeId, setActiveId] = useState(null);
-  const [answer, setAnswer] = useState("");
-
-  // ✅ fetch assignments
-  const fetchAssignments = async () => {
-    try {
-      const res = await api.get("/assignments/student");
-
-      console.log("STUDENT ASSIGNMENTS:", res.data);
-
-      setAssignments(res.data.assignments || res.data || []);
-    } catch (err) {
-      console.error(
-        "Assignments error:",
-        err.response?.data || err.message
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
+export default function StudentAssignments() {
+  const [assignments, setAssignments] = useState(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    fetchAssignments();
+    const controller = new AbortController();
+    api.get("/assignments/student", { signal: controller.signal })
+      .then(res => setAssignments(res.data))
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
   }, []);
+  if (failed) return <p role="alert">Couldn’t load assignments. Please try again.</p>;
+  if (!assignments) return <p>Loading assignments…</p>;
 
-  // ✅ submit handler
-  const handleSubmit = async (assignmentId) => {
-    try {
-      await api.post(`/submissions/assignment/${assignmentId}`, {
-        answer,
-      });
+  return <main className="student-work">
+    <AssignmentList assignments={assignments} renderWork={(a, showAll) =>
+      <StudentWork assignment={a} onSave={submission => {
+        setAssignments(prev => prev.map(item => item._id === a._id ? { ...item, submission } : item));
+        if (!a.submission) showAll();
+      }} />
+    } />
+  </main>;
+}
 
-      alert("Submitted successfully");
+function StudentWork({ assignment: a, onSave }) {
+  const submission = a.submission;
+  const [editing, setEditing] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [files, setFiles] = useState([]);
+  const [kept, setKept] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const mode = a.responseType || "either";
+  const graded = submission?.grade != null || submission?.status === "graded";
+  const path = "/submissions/" + submission?._id;
 
-      setActiveId(null);
-      setAnswer("");
+  function edit() {
+    setAnswer(submission?.content || "");
+    setKept(submission?.files || []);
+    setFiles([]);
+    setError("");
+    setEditing(true);
+  }
 
-      await fetchAssignments(); // refresh UI
-    } catch (err) {
-      console.error(err.response?.data || err.message);
-      alert("Submission failed");
+  async function submit(event) {
+    event.preventDefault();
+    const count = files.length + kept.length;
+    if ((!count && !answer.trim()) || (mode === "both" && (!count || !answer.trim()))) {
+      return setError("Please provide " + responseTypes[mode].toLowerCase() + ".");
     }
-  };
+    setBusy(true);
+    setError("");
+    try {
+      const body = assignmentForm({ answer, keepFiles: kept.map(f => f._id).join(",") }, files);
+      const { data } = await api.post("/submissions/assignment/" + a._id, body);
+      onSave(data);
+      setFiles([]);
+      setEditing(false);
+    } catch (err) {
+      setError(err.response?.data?.msg || "Couldn't submit your work. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  if (loading)
-    return <div className="st-asgn-loading">Loading assignments...</div>;
-
-  return (
-    <div className="st-asgn-page-wrapper">
-      <div className="st-asgn-header-container">
-        <h1 className="st-asgn-main-title">All Assignments</h1>
-      </div>
-
-      {assignments.length === 0 ? (
-        <div className="st-asgn-empty-state">
-          <p>No assignments available.</p>
+  return <>
+    {editing ? <form onSubmit={submit} className="st-asgn-expanded-input">
+      <fieldset disabled={busy}>
+        {mode !== "file" && <textarea aria-label="Your answer" maxLength={5000} placeholder="Write your answer…"
+          value={answer} onChange={e => setAnswer(e.target.value)} />}
+        {mode !== "text" && <>
+          <FileList files={kept} path={path} remove={id => setKept(old => old.filter(f => f._id !== id))} />
+          <FilePicker files={files} kept={kept} onChange={setFiles} />
+        </>}
+        {error && <p role="alert">{error}</p>}
+        <div className="st-asgn-action-group">
+          <button className="st-asgn-save-btn">{busy ? "Submitting…" : submission ? "Save changes" : "Submit work"}</button>
+          <button type="button" className="st-asgn-cancel-btn" onClick={() => setEditing(false)}>Cancel</button>
         </div>
-      ) : (
-        <div className="st-asgn-grid-layout">
-          {assignments.map((a) => (
-            <div className="st-asgn-card-v2" key={a._id}>
-              
-              {/* Header */}
-              <div className="st-asgn-card-header">
-                <h3>{a.title}</h3>
-                <span className="st-asgn-arrow">→</span>
-              </div>
+      </fieldset>
+    </form> : <>
+      {submission && <section className="st-asgn-receipt">
+        <strong>Your submission</strong>
+        <small role="status">Submitted {new Date(submission.submittedAt).toLocaleString()}</small>
+        {submission.content && <p>{submission.content}</p>}
+        <FileList files={submission.files} path={path} />
+        {submission.grade != null && <strong>Grade {submission.grade} / {a.maxMarks}</strong>}
+        {submission.feedback && <p>{submission.feedback}</p>}
+      </section>}
+      {!graded && <button className="st-asgn-interaction-btn" onClick={edit}>
+        {submission ? "Edit submission" : "Add your work"}
+      </button>}
+    </>}
+  </>;
+}
 
-              {/* Description */}
-              <p className="st-asgn-description-text">{a.description}</p>
-
-              {/* Details */}
-              <div className="st-asgn-details-table">
-                <div className="st-asgn-row">
-                  <span className="st-asgn-label">COURSE</span>
-                  <span className="st-asgn-value">
-                    {a.course?.title || "Unknown Course"}
-                  </span>
-                </div>
-
-                <div className="st-asgn-row">
-                  <span className="st-asgn-label">DUE</span>
-                  <span className="st-asgn-value">
-                    {new Date(a.dueAt).toLocaleString()}
-                  </span>
-                </div>
-
-                <div className="st-asgn-row">
-                  <span className="st-asgn-label">STATUS</span>
-                  <div className={`st-asgn-pill-badge st-asgn-pill-${a.status}`}>
-                    <span className="st-asgn-dot">●</span>{" "}
-                    {a.status ? a.status.toUpperCase() : "PUBLISHED"}
-                  </div>
-                </div>
-              </div>
-
-              {/* Interaction */}
-              <div className="st-asgn-card-footer">
-                {activeId === a._id ? (
-                  <div className="st-asgn-expanded-input">
-                    <textarea
-                      placeholder="Write your answer here..."
-                      value={answer}
-                      onChange={(e) => setAnswer(e.target.value)}
-                    />
-
-                    <div className="st-asgn-action-group">
-                      <button
-                        className="st-asgn-save-btn"
-                        onClick={() => handleSubmit(a._id)}
-                      >
-                        Submit Answer
-                      </button>
-
-                      <button
-                        className="st-asgn-cancel-btn"
-                        onClick={() => {
-                          setActiveId(null);
-                          setAnswer("");
-                        }}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    className={`st-asgn-interaction-btn ${
-                      a.status === "submitted" ? "is-submitted" : ""
-                    }`}
-                    onClick={() => setActiveId(a._id)}
-                  >
-                    {a.status === "submitted"
-                      ? "View Submission"
-                      : "Open Assignment"}
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+StudentWork.propTypes = {
+  onSave: PropTypes.func.isRequired,
+  assignment: PropTypes.shape({
+    _id: PropTypes.string.isRequired, title: PropTypes.string.isRequired,
+    description: PropTypes.string, attachments: PropTypes.array, submission: PropTypes.object,
+    dueAt: PropTypes.string, maxMarks: PropTypes.number, responseType: PropTypes.string,
+    course: PropTypes.shape({ title: PropTypes.string }), courseName: PropTypes.string,
+  }).isRequired,
 };
-
-export default StudentAssignments;

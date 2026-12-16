@@ -1,4 +1,6 @@
 import { useState, useContext } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { clearStudySession, studySessionFor } from "../utils/studySession";
 import { GoogleOAuthProvider, GoogleLogin } from "@react-oauth/google";
 import { AuthContext } from "../context/AuthContext";
 import FirstLoginModal from "../components/FirstLoginModal";
@@ -105,7 +107,14 @@ export default function Login() {
 
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 
-  const redirect = (role) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirect = (role, user) => {
+    if (location.state?.resumeStudy && studySessionFor(user)) {
+      navigate("/student/study-buddy", { replace: true });
+      return;
+    }
+    clearStudySession();
     if (role === "admin") window.location.href = "/admin";
     else if (role === "faculty") window.location.href = "/faculty";
     else window.location.href = "/student";
@@ -119,7 +128,7 @@ export default function Login() {
       if (result.isFirstLogin) {
         setPendingFirstLogin({ isGoogle: false, role: result.role });
       } else {
-        redirect(result.role);
+        redirect(result.role, result.user);
       }
     } catch (error) {
       const serverMsg =
@@ -141,7 +150,7 @@ export default function Login() {
       if (result.isFirstLogin) {
         setPendingFirstLogin({ isGoogle: true, role: result.role });
       } else {
-        redirect(result.role);
+        redirect(result.role, result.user);
       }
     } catch (error) {
       console.error("Google login failed:", error);
@@ -160,10 +169,10 @@ export default function Login() {
   };
 
   const handleFirstLoginComplete = async (newPassword) => {
-    await saveNewPassword(newPassword);
+    const user = await saveNewPassword(newPassword);
     const role = pendingFirstLogin?.role || "student";
     setPendingFirstLogin(null);
-    redirect(role);
+    redirect(role, user);
   };
 
   const handleDemoLogin = async (account) => {
@@ -171,7 +180,7 @@ export default function Login() {
     setLoadingDemo(account.role);
     try {
       const result = await login(account.email, account.password);
-      redirect(result.role);
+      redirect(result.role, result.user);
     } catch {
       setErr("Demo login failed. Please ensure demo accounts are seeded.");
     } finally {

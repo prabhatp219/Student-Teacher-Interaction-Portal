@@ -59,14 +59,8 @@ const AssignmentSchema = new Schema(
     },
 
     // Attachments
-    attachments: [
-      {
-        filename: { type: String },
-        url: { type: String },
-        mimeType: { type: String },
-        size: { type: Number }
-      }
-    ],
+    attachments: [require("./Attachment")],
+    responseType: { type: String, enum: ["either", "file", "text", "both"], default: "either" },
 
     // State
     status: {

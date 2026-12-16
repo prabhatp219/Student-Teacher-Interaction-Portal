@@ -65,6 +65,12 @@ const StudentLayout = () => {
             active={isActive("/student/assignments")}
           />
           <NavItemLink
+            to="/student/study-buddy"
+            label="Study Buddy"
+            icon="✨"
+            active={isActive("/student/study-buddy")}
+          />
+          <NavItemLink
             to="/student/messages"
             label="Messages"
             icon="💬"

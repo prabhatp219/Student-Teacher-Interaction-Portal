@@ -1,192 +1,96 @@
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import "../../styles/CourseDetails.css";
-import { api } from "../../utils/api"; // adjust path if needed
+import { api } from "../../utils/api";
+import AssignmentList from "../../components/AssignmentList";
+import { FilePicker } from "../../components/AssignmentFiles";
+import { assignmentForm, responseTypes } from "../../utils/assignment";
 
-const CourseDetails = () => {
+export default function CourseDetails() {
   const { id } = useParams();
-
   const [course, setCourse] = useState(null);
   const [assignments, setAssignments] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [files, setFiles] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  const [showForm, setShowForm] = useState(false);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [dueDate, setDueDate] = useState("");
-
-  // ✅ FETCH COURSE
-  const fetchCourse = async () => {
-    try {
-      const res = await api.get(`/courses/${id}`);
-
-      console.log("COURSE:", res.data);
-
-      setCourse(res.data.course || res.data);
-    } catch (err) {
-      console.error(
-        "Error fetching course:",
-        err.response?.data || err.message
-      );
-    }
-  };
-
-  // ✅ FETCH ASSIGNMENTS
-  const fetchAssignments = async () => {
-    try {
-      const res = await api.get(`/assignments/course/${id}`);
-
-      console.log("COURSE ASSIGNMENTS:", res.data);
-
-      setAssignments(res.data.assignments || res.data || []);
-    } catch (err) {
-      console.error(
-        "Error fetching assignments:",
-        err.response?.data || err.message
-      );
-    }
-  };
-
-  // ✅ LOAD BOTH
   useEffect(() => {
-    const loadData = async () => {
-      await fetchCourse();
-      await fetchAssignments();
-      setLoading(false);
-    };
-
-    loadData();
+    const controller = new AbortController();
+    const config = { signal: controller.signal };
+    Promise.all([api.get("/courses/" + id, config), api.get("/assignments/course/" + id, config)])
+      .then(([info, list]) => {
+        setCourse(info.data.course || info.data);
+        setAssignments(list.data);
+      }).catch(() => {
+        if (!controller.signal.aborted) setError("Couldn't load this course. Please try again.");
+      });
+    return () => controller.abort();
   }, [id]);
 
-  // ✅ CREATE ASSIGNMENT
-  const handleCreateAssignment = async (e) => {
-    e.preventDefault();
+  function closeForm() {
+    setCreating(false);
+    setFiles([]);
+    setError("");
+  }
 
-    try {
-      await api.post(`/assignments/course/${id}`, {
-        title,
-        description,
-        dueAt: new Date(dueDate),
-        maxMarks: 100,
-        allowLate: false,
-        latePenaltyPercent: 0,
-        status: "draft",
-      });
-
-      await fetchAssignments();
-
-      setTitle("");
-      setDescription("");
-      setDueDate("");
-      setShowForm(false);
-
-      alert("Assignment created successfully!");
-    } catch (err) {
-      console.error(err.response?.data || err.message);
-      alert("Error creating assignment");
+  async function publish(event) {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    if (!fields.title.trim() || (!fields.description.trim() && !files.length)) {
+      return setError("Add a title and either instructions or an attachment.");
     }
-  };
+    fields.dueAt = new Date(fields.dueAt).toISOString();
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.post("/assignments/course/" + id, assignmentForm(fields, files));
+      setAssignments(prev => [data, ...prev]);
+      closeForm();
+    } catch (err) {
+      setError(err.response?.data?.msg || "Couldn't publish. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  if (loading)
-    return <div className="course-details-loading">Loading course...</div>;
-
-  if (!course)
-    return <div className="course-details-error">Course not found</div>;
-
-  return (
-    <div className="course-details-container">
-      <h2 className="course-details-title">{course.title}</h2>
-
-      <div className="course-details-info">
-        <p><strong>Code:</strong> {course.code || "Not set"}</p>
-        <p><strong>Department:</strong> {course.department || "Not set"}</p>
-        <p><strong>Semester:</strong> {course.semester || "Not set"}</p>
-        <p><strong>Description:</strong> {course.description || "Not set"}</p>
-      </div>
-
-      <hr className="course-details-divider" />
-
-      {/* Faculty */}
-      <section className="course-details-section">
-        <h3>Faculties</h3>
-        {course.faculty?.length ? (
-          <ul className="course-details-list">
-            {course.faculty.map((f) => (
-              <li key={f._id}>{f.name} ({f.email})</li>
-            ))}
-          </ul>
-        ) : (
-          <p>No faculty assigned.</p>
-        )}
-      </section>
-
-      <hr className="course-details-divider" />
-
-      {/* Students */}
-      <section className="course-details-section">
-        <h3>Students Enrolled</h3>
-        {course.students?.length ? (
-          <ul className="course-details-list">
-            {course.students.map((s) => (
-              <li key={s._id}>{s.name} ({s.email})</li>
-            ))}
-          </ul>
-        ) : (
-          <p>No students enrolled yet.</p>
-        )}
-      </section>
-
-      <hr className="course-details-divider" />
-
-      {/* Assignments */}
-      <section className="course-details-section">
-        <h3>Assignments</h3>
-
-        <button
-          className="course-details-create-btn"
-          onClick={() => setShowForm(!showForm)}
-        >
-          Create Assignment
-        </button>
-
-        {showForm && (
-          <form className="course-details-form" onSubmit={handleCreateAssignment}>
-            <div className="course-details-form-group">
-              <label>Title</label>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} required />
-            </div>
-
-            <div className="course-details-form-group">
-              <label>Description</label>
-              <textarea value={description} onChange={(e) => setDescription(e.target.value)} required />
-            </div>
-
-            <div className="course-details-form-group">
-              <label>Due Date</label>
-              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
-            </div>
-
-            <div className="course-details-form-actions">
-              <button type="submit">Create</button>
-              <button type="button" onClick={() => setShowForm(false)}>Cancel</button>
-            </div>
-          </form>
-        )}
-
-        {assignments.length === 0 ? (
-          <p>No assignments yet.</p>
-        ) : (
-          assignments.map((a) => (
-            <div key={a._id} className="assignment-card">
-              <h4>{a.title}</h4>
-              <p>{a.description}</p>
-              <p>Due: {new Date(a.dueAt).toLocaleDateString()}</p>
-            </div>
-          ))
-        )}
-      </section>
+  if (!course) return <p>{error || "Loading course…"}</p>;
+  return <main className="course-work">
+    <Link to="/faculty/courses">← My courses</Link>
+    <header>
+      <p>{[course.code, course.department, course.semester && "Semester " + course.semester].filter(Boolean).join(" · ")}</p>
+      <h1>{course.title}</h1>
+      {course.description && <p>{course.description}</p>}
+    </header>
+    <div className="cw-heading">
+      <h2>Assignments <span>{assignments.length}</span></h2>
+      {!creating && <button className="cw-primary" onClick={() => setCreating(true)}>＋ Create assignment</button>}
     </div>
-  );
-};
-
-export default CourseDetails;
+    {creating && <form onSubmit={publish}>
+      <fieldset disabled={busy}>
+        <legend>New assignment</legend>
+        <label>Title<input name="title" placeholder="e.g. Binary search practice" required maxLength={200} autoFocus /></label>
+        <label>Instructions<textarea name="description" rows={3} maxLength={10000}
+          placeholder="Describe the task or attach a brief below." /></label>
+        <FilePicker files={files} onChange={setFiles} />
+        <div className="cw-options">
+          <label>Due date and time<input type="datetime-local" name="dueAt" required /></label>
+          <label>Students submit<select name="responseType">
+            {Object.entries(responseTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        <div className="cw-actions">
+          <button className="cw-primary">{busy ? "Publishing…" : "Publish assignment"}</button>
+          <button type="button" onClick={closeForm}>Cancel</button>
+        </div>
+      </fieldset>
+    </form>}
+    {!assignments.length && !creating && <article>No assignments yet. Create one to share it with enrolled students.</article>}
+    {assignments.length > 0 && <AssignmentList assignments={assignments} singleCourse />}
+    <details className="cw-roster">
+      <summary>Enrolled students ({course.students?.length || 0})</summary>
+      {course.students?.map(student => <p key={student._id}>{student.name} · {student.email}</p>)}
+    </details>
+  </main>;
+}

@@ -11,6 +11,7 @@
 }
 
 .student-sidebar {
+  overflow-y: auto;
   width: 230px;
   background-color: #1e293b;
   border-right: 1px solid #334155;

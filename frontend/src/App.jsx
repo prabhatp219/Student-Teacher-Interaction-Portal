@@ -6,6 +6,7 @@ import StudentLayout from "./pages/StudentLayout";
 import StudentDashboard from "./pages/StudentDashboard";
 import StudentCourses from "./pages/StudentCourses";
 import StudentAssignments from "./pages/StudentAssignments";
+import StudyBuddy from "./pages/StudyBuddy";
 import MessagesPage from "./pages/MessagesPage";
 
 // faculty
@@ -35,7 +36,7 @@ export default function App() {
       <Route
         path="/student"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute role="student">
             <StudentLayout />
           </ProtectedRoute>
         }
@@ -43,6 +44,7 @@ export default function App() {
         <Route index element={<StudentDashboard />} />
         <Route path="courses" element={<StudentCourses />} />
         <Route path="assignments" element={<StudentAssignments />} />
+        <Route path="study-buddy" element={<StudyBuddy />} />
         <Route path="messages" element={<MessagesPage />} />
       </Route>
 

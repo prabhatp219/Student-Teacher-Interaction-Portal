@@ -1,0 +1,68 @@
+.buddy {
+  width: min(100%, 920px);
+  height: 100dvh;
+  min-height: 460px;
+  margin: auto;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #172b45;
+}
+.buddy header, .buddy label, .buddy form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.buddy header { justify-content: space-between; }
+.buddy h1, .buddy h2 { font-size: clamp(20px, 3vw, 28px); font-weight: 750; letter-spacing: -.03em; }
+.buddy h1 span, .buddy strong { color: #0369a1; }
+.buddy label { flex-wrap: wrap; font-size: 14px; font-weight: 600; }
+.buddy select, .buddy button {
+  background: white;
+  border: 1px solid #cbd9e6;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  max-width: 100%;
+  color: #075985;
+  font-weight: 600;
+}
+.buddy button:hover:enabled { border-color: #0284c7; background: #e0f2fe; }
+.buddy button:disabled { opacity: .55; cursor: default; }
+.buddy small { font-size: 12px; color: #52657a; font-weight: 400; }
+.buddy-log {
+  flex: 1;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 12px 5px;
+  border-top: 1px solid #dbe5ef;
+}
+.buddy-start { text-align: center; padding: 20px 0; min-height: 100%; display: grid; align-content: center; gap: 10px; }
+.buddy-start > span {
+  margin: auto;
+  background: linear-gradient(135deg, #0284c7, #4338ca);
+  color: white;
+  font-size: 34px;
+  width: 60px;
+  line-height: 60px;
+  border-radius: 20px;
+  box-shadow: 0 8px 24px #0369a124;
+}
+.buddy-start p { color: #52657a; }
+.buddy-start button { margin: 6px; }
+.buddy-question, .buddy-answer { white-space: pre-wrap; line-height: 1.65; margin: 12px 0 24px; }
+.buddy-question { margin-left: auto; width: fit-content; max-width: 85%; padding: 12px 18px; border-radius: 18px 18px 4px; background: #e0f2fe; }
+.buddy-answer strong { display: block; margin-bottom: 6px; }
+.buddy [role=alert] { color: #9f1239; font-size: 14px; }
+.buddy form { background: white; padding: 14px; border: 1px solid #cbd9e6; border-radius: 18px; box-shadow: 0 5px 18px #1e293b09; }
+.buddy form:focus-within { border-color: #0284c7; }
+.buddy textarea { flex: 1; min-width: 0; resize: none; outline: none; }
+.buddy form button { background: #0369a1; color: white; }
+.buddy form button:hover:enabled { background: #075985; }
+@media (max-width: 900px) {
+  .buddy { height: calc(100dvh - 110px); padding: 0; gap: 10px; }
+  .buddy label { gap: 6px; }
+  .buddy select { max-width: 65%; }
+  .buddy button { padding: 8px 10px; }
+}

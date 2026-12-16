@@ -1,88 +1,48 @@
-const Submission = require("../models/Submission");
-const Assignment = require("../models/Assignment");
-
-// NOTE: This implementation stores upload metadata (multer provides files in req.files).
-// You should replace file handling with S3 or GridFS in production.
+﻿const Submission = require("../models/Submission");
+const { checkSize } = require("../middleware/assignmentFiles");
 
 exports.submit = async (req, res) => {
-  try {
-    const { assignmentId } = req.params;
-    const { answer } = req.body;
-
-    const assignment = await Assignment.findById(assignmentId);
-    if (!assignment) {
-      return res.status(404).json({ msg: "Assignment not found" });
-    }
-
-    const existing = await Submission.findOne({
-      assignment: assignmentId,
-      student: req.user.id
-    });
-
-    if (existing) {
-      existing.content = answer; // ✅ ADD THIS
-      existing.submittedAt = new Date();
-      await existing.save();
-      return res.json(existing);
-    }
-
-    const submission = await Submission.create({
-      assignment: assignmentId,
-      student: req.user.id,
-      content:answer // ✅ ADD THIS
-    });
-
-    res.status(201).json(submission);
-  } catch (err) {
-    console.error("submission.submit", err);
-    res.status(500).json({ msg: "Server error" });
+  const assignment = req.assignment;
+  const { answer = "", keepFiles } = req.body || {};
+  if (typeof answer !== "string" || answer.length > 5000 || (keepFiles != null && typeof keepFiles !== "string")) {
+    return res.status(400).json({ msg: "Check your answer and attachments." });
   }
+  const filter = { assignment: assignment._id, student: req.user.id };
+  const existing = await Submission.findOne(filter).select("+files.data");
+  if (existing?.grade != null || existing?.status === "graded") {
+    return res.status(409).json({ msg: "Graded work cannot be changed." });
+  }
+  const kept = (existing?.files || []).filter(f => keepFiles == null || keepFiles.split(",").includes(f.id));
+  const files = [...kept, ...req.attachments];
+  if (!checkSize(files)) return res.status(400).json({ msg: "Use up to 5 files, 10 MB total." });
+  const content = answer.trim();
+  const mode = assignment.responseType;
+  if ((!content && !files.length) || (mode === "both" && (!content || !files.length)) ||
+      (mode === "file" && (!files.length || content)) || (mode === "text" && (!content || files.length))) {
+    return res.status(400).json({ msg: "Please follow the required submission format." });
+  }
+  const submission = existing || new Submission(filter);
+  submission.set({ content, files, submittedAt: new Date() });
+  await submission.save();
+  res.status(existing ? 200 : 201).json(submission);
 };
 
 exports.listForAssignment = async (req, res) => {
-  try {
-    const { assignmentId } = req.params;
-    const subs = await Submission.find({ assignment: assignmentId })
-      .populate("student", "name email")
-      .sort({ submittedAt: -1 });
-    res.json(subs);
-  } catch (err) {
-    console.error("submission.listForAssignment", err);
-    res.status(500).json({ msg: "Server error" });
-  }
+  const subs = await Submission.find({ assignment: req.assignment._id })
+    .populate("student", "name email").sort({ submittedAt: -1, _id: -1 });
+  res.json(subs);
 };
 
 exports.getSubmission = async (req, res) => {
-  try {
-    const s = await Submission.findById(req.params.id)
-      .populate("student", "name email")
-      .populate("gradedBy", "name email");
-    if (!s) return res.status(404).json({ msg: "Not found" });
-    // Allow students to view their own, faculty/admin to view all
-    if (req.user.role === "student" && s.student._id.toString() !== req.user.id)
-      return res.status(403).json({ msg: "Forbidden" });
-    res.json(s);
-  } catch (err) {
-    console.error("submission.getSubmission", err);
-    res.status(500).json({ msg: "Server error" });
-  }
+  await req.submission.populate("student gradedBy", "name email");
+  res.json(req.submission);
 };
 
 exports.gradeSubmission = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { grade, feedback } = req.body;
-    const s = await Submission.findById(id);
-    if (!s) return res.status(404).json({ msg: "Not found" });
-
-    s.grade = grade;
-    s.feedback = feedback;
-    s.gradedBy = req.user.id;
-    await s.save();
-
-    res.json(s);
-  } catch (err) {
-    console.error("submission.gradeSubmission", err);
-    res.status(500).json({ msg: "Server error" });
-  }
+  const s = req.submission;
+  s.grade = req.body.grade;
+  s.feedback = req.body.feedback;
+  s.gradedBy = req.user.id;
+  await s.save();
+  res.json(s);
 };
