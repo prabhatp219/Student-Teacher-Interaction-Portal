@@ -13,4 +13,13 @@ A focused portal tab handles the alert in the app. If no focused tab acknowledge
 3. Restart the backend and deploy the frontend over HTTPS. Localhost works for development. Ensure `/message-worker.js` serves JavaScript directly, the portal origin is allowed by the backend, and the proxy supports Socket.IO. Missing push keys leave in-app alerts available.
 4. For a live check, use two separate browser profiles with a student and faculty member who can already chat. Enable alerts as the recipient, close all portal tabs in that profile, and send a message from the other account. Open the notification and check that the correct conversation appears and its unread count clears.
 
+### If the deployed site says the server hasn't configured push notifications
+
+The backend returns an empty public key when its VAPID settings are missing or invalid. In-app messages can still arrive over Socket.IO.
+
+1. Open the backend web service in [Render](https://dashboard.render.com/) and select **Environment → Edit**. A local `.env` file stays on the development machine.
+2. Set `VAPID_SUBJECT`, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` together. If all three already exist, check the contact URL and make sure the two keys belong to the same pair. Keep the private key out of Vercel's frontend settings.
+3. Choose **Save and deploy**. [Render's environment settings guide](https://render.com/docs/configure-environment-variables) explains the save options.
+4. After the deployment finishes, refresh the deployed Messages page in the recipient's browser. Select **Enable browser alerts** and allow notifications. When the button changes to **Turn off browser alerts**, close the tab while staying signed in. Send a message from a different account in a separate browser profile.
+
 Notification delivery depends on the browser, network and device settings. A fully exited browser or disabled background activity may delay or prevent an alert. The push service may retain undelivered messages for up to one hour. Use [MDN's Push API guide](https://developer.mozilla.org/en-US/docs/Web/API/Push_API) for browser compatibility.
