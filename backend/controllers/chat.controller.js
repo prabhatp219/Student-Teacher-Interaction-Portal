@@ -92,7 +92,6 @@ exports.deleteChat = async (req, res) => {
       await Chat.findByIdAndDelete(id);
 
       if (io) {
-        io.to(String(id)).emit('chat_deleted', { chatId: id, mode: 'everyone' });
         chat.participants.forEach((pId) => {
           io.to(String(pId)).emit('chat_deleted', { chatId: id, mode: 'everyone' });
         });

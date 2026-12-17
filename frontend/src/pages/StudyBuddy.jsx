@@ -49,7 +49,7 @@ export default function StudyBuddy() {
 
   function signIn() {
     pauseStudySession(user, { draft, courseId, turns });
-    logout();
+    logout({ expired: true });
     navigate("/login", { replace: true, state: { resumeStudy: true } });
   }
 

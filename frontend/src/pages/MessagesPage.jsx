@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { api } from '../utils/api';
 import { connectSocket, getSocket } from '../utils/socket';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
+import PushToggle from '../components/PushToggle';
+import { clearNotifications } from '../utils/push';
 import Icon from '../components/PortalIcon';
 import '../styles/Messages.css';
+
+// Keep live messages that arrived while the history request was running.
+function mergeMessages(loaded, current) {
+  const latest = loaded.at(-1);
+  if (!latest) return current;
+  return [...loaded, ...current.filter(msg => msg.createdAt >= latest.createdAt &&
+    !loaded.some(m => m._id === msg._id))];
+}
 
 export default function MessagesPage() {
   const [search, setSearch] = useState('');
@@ -19,7 +30,11 @@ export default function MessagesPage() {
   const [sending, setSending] = useState(false);
   const [mobileView, setMobileView] = useState('list'); // 'list' | 'chat'
   const [typingInfo, setTypingInfo] = useState('');        // e.g. "Neha is typing..."
-  const [unreadCounts, setUnreadCounts] = useState({});   // { chatId: count }
+  const { counts: unreadCounts, reading, refresh } = useOutletContext();
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('chat');
+  const chatsRef = useRef([]);
+  useEffect(() => { chatsRef.current = chats; }, [chats]);
 
   // Modal State for Deletion
   const [deleteModalTarget, setDeleteModalTarget] = useState(null); // { type: 'chat'|'message', item: obj }
@@ -76,9 +91,15 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!me?._id) return;
 
-    const socket = connectSocket(me._id);
+    const socket = connectSocket();
     if (!socket) return;
 
+    const reloadChats = () => {
+      api.get('/chats').then(({ data }) => {
+        setChats(data);
+        if (data.length && !chatsRef.current.length) setPeople(false);
+      }).catch(() => {});
+    };
     const onNewMessage = (newMsg) => {
       const currentActive = activeRef.current;
       const msgChatId = typeof newMsg.chat === 'object' ? newMsg.chat?._id : newMsg.chat;
@@ -90,12 +111,8 @@ export default function MessagesPage() {
           return [...prev, newMsg];
         });
         setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
-      } else {
-        setUnreadCounts((prev) => ({
-          ...prev,
-          [String(msgChatId)]: (prev[String(msgChatId)] || 0) + 1,
-        }));
       }
+      if (!chatsRef.current.some(c => c._id === msgChatId)) reloadChats();
 
       setChats((prev) => {
         const updated = prev.map((c) =>
@@ -146,6 +163,7 @@ export default function MessagesPage() {
       }
     };
 
+    socket.on('connect', reloadChats);
     socket.on('new_message', onNewMessage);
     socket.on('message_deleted', onMessageDeleted);
     socket.on('chat_deleted', onChatDeleted);
@@ -153,6 +171,7 @@ export default function MessagesPage() {
     socket.on('user_stop_typing', onStopTyping);
 
     return () => {
+      socket.off('connect', reloadChats);
       socket.off('new_message', onNewMessage);
       socket.off('message_deleted', onMessageDeleted);
       socket.off('chat_deleted', onChatDeleted);
@@ -166,11 +185,23 @@ export default function MessagesPage() {
     const socket = getSocket();
     if (!socket || !active) return;
 
-    socket.emit('join_chat', active._id);
+    const join = async () => {
+      socket.emit('join_chat', active._id);
+      const request = chatRequest.current;
+      try {
+        const { data } = await api.get('/messages/chat/' + active._id);
+        if (request !== chatRequest.current || activeRef.current?._id !== active._id) return;
+        setMessages(prev => mergeMessages(data, prev));
+      } catch {
+        setError('Could not reconnect. Reopen this conversation to retry.');
+      }
+    };
+    if (socket.connected) socket.emit('join_chat', active._id);
+    socket.on('connect', join);
     setTypingInfo('');
-    setUnreadCounts((prev) => ({ ...prev, [String(active._id)]: 0 }));
 
     return () => {
+      socket.off('connect', join);
       socket.emit('leave_chat', active._id);
     };
   }, [active]);
@@ -193,7 +224,7 @@ export default function MessagesPage() {
     setLoadingMessages(true);
     try {
       const res = await api.get(`/messages/chat/${chat._id}`);
-      if (request === chatRequest.current) setMessages(res.data || []);
+      if (request === chatRequest.current) setMessages(prev => mergeMessages(res.data, prev));
     } catch {
       if (request === chatRequest.current) setError('Could not load conversation messages.');
     } finally {
@@ -201,7 +232,70 @@ export default function MessagesPage() {
     }
   }, []);
 
-  // ─── Start a chat with a contact ─────────────────────────────────────────
+  useEffect(() => {
+    const worker = navigator.serviceWorker;
+    const onClick = ({ data }) => {
+      if (data?.type !== 'open-chat') return;
+      // Reload a disconnected inbox so the normal sign-in guard can renew an expired session.
+      if (!getSocket()?.connected) {
+        window.location.search = new URLSearchParams({ chat: data.chatId }).toString();
+        return;
+      }
+      setParams({ chat: data.chatId }, { replace: true });
+    };
+    worker?.addEventListener('message', onClick);
+    return () => worker?.removeEventListener('message', onClick);
+  }, [setParams]);
+
+  useEffect(() => {
+    if (!requested || loading) return;
+    const chat = chats.find(c => c._id === requested);
+    if (chat) {
+      openChat(chat);
+      setParams({}, { replace: true });
+      return;
+    }
+    const controller = new AbortController();
+    api.get('/chats', { signal: controller.signal }).then(({ data }) => {
+      const match = data.find(c => c._id === requested);
+      if (match) {
+        setChats(data);
+        openChat(match);
+      } else setError('This conversation is no longer available.');
+      setParams({}, { replace: true });
+    }).catch(() => {
+      if (!controller.signal.aborted) setError('Could not open this conversation.');
+    });
+    return () => controller.abort();
+  }, [requested, loading, chats, openChat, setParams]);
+
+  const lastId = messages.at(-1)?._id;
+  useEffect(() => {
+    if (!active || loadingMessages) return;
+    const narrow = window.matchMedia('(max-width: 960px)');
+    const sync = () => {
+      const visible = document.visibilityState === 'visible' && document.hasFocus() &&
+        (!narrow.matches || mobileView === 'chat');
+      reading.current = visible ? active._id : null;
+      if (!visible || !lastId) return;
+      clearNotifications(active._id).catch(() => {});
+      api.put('/messages/chat/' + active._id + '/read', { through: lastId }).then(refresh).catch(() => {});
+    };
+    sync();
+    window.addEventListener('focus', sync);
+    window.addEventListener('blur', sync);
+    document.addEventListener('visibilitychange', sync);
+    narrow.addEventListener('change', sync);
+    return () => {
+      reading.current = null;
+      window.removeEventListener('focus', sync);
+      window.removeEventListener('blur', sync);
+      document.removeEventListener('visibilitychange', sync);
+      narrow.removeEventListener('change', sync);
+    };
+  }, [active, loadingMessages, lastId, mobileView, reading, refresh]);
+
+  // Start a chat with a contact ─────────────────────────────────────────
   const startChat = useCallback(async (contact) => {
     setError('');
     const existing = findChatForContact(contact._id);
@@ -321,6 +415,7 @@ export default function MessagesPage() {
       <aside className="messages-sidebar">
         <div className="inbox-head">
           <h1>Messages</h1>
+          <PushToggle />
           <input type="search" placeholder="Search by name or email" aria-label="Search by name or email" value={search} onChange={e => setSearch(e.target.value)} />
           <div className="inbox-tabs">
             <button aria-pressed={!people} onClick={() => setPeople(false)}>Conversations ({chats.length})</button>

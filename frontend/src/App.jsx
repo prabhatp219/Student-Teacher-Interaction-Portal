@@ -52,7 +52,7 @@ export default function App() {
       <Route
         path="/faculty"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute role="faculty">
             <FacultyLayout />
           </ProtectedRoute>
         }

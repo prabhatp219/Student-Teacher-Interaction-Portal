@@ -2,6 +2,10 @@ const router = require('express').Router();
 const messageCtrl = require('../controllers/message.controller');
 const auth = require('../middleware/auth');
 
+router.use('/push', require('./push.routes'));
+router.get('/unread', auth, messageCtrl.unread);
+router.put('/chat/:chatId/read', auth, messageCtrl.readChat);
+
 // list messages (pagination)
 router.get('/chat/:chatId', auth, messageCtrl.listForChat);
 

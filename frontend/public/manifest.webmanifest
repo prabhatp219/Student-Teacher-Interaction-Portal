@@ -1,0 +1,7 @@
+﻿{
+  "name": "EduPortal",
+  "short_name": "EduPortal",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [{ "src": "/favicon.png", "sizes": "1024x1024", "type": "image/png" }]
+}

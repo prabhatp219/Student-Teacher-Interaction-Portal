@@ -1,6 +1,39 @@
 const Message = require('../models/Message');
 const Chat = require('../models/Chat');
 const { getIO } = require('../socket');
+const { Types } = require('mongoose');
+const { deliverMessage } = require('../services/messagePush');
+
+function unreadFilter(userId) {
+  return { from: { $ne: userId }, readBy: { $ne: userId }, deletedFor: { $ne: userId },
+    isDeletedForEveryone: { $ne: true } };
+}
+
+exports.unread = async (req, res) => {
+  const user = new Types.ObjectId(req.user.id);
+  const chats = await Chat.distinct('_id', { participants: user, deletedFor: { $ne: user } });
+  const counts = await Message.aggregate([
+    { $match: { chat: { $in: chats }, ...unreadFilter(user) } },
+    { $group: { _id: '$chat', count: { $sum: 1 } } },
+  ]);
+  res.json(Object.fromEntries(counts.map(c => [String(c._id), c.count])));
+};
+
+exports.readChat = async (req, res) => {
+  const { chatId } = req.params;
+  const through = req.body?.through;
+  if (![chatId, through].every(id => typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id))) return res.sendStatus(400);
+  const user = req.user.id;
+  if (!await Chat.exists({ _id: chatId, participants: user })) return res.sendStatus(403);
+  const latest = await Message.findOne({ _id: through, chat: chatId }).select('createdAt');
+  if (!latest) return res.sendStatus(404);
+  const result = await Message.updateMany({
+    chat: chatId, ...unreadFilter(user),
+    $or: [{ createdAt: { $lt: latest.createdAt } }, { createdAt: latest.createdAt, _id: { $lte: through } }],
+  }, { $addToSet: { readBy: user } });
+  if (result.modifiedCount) getIO()?.to(String(user)).emit('messages_read', { chatId });
+  res.sendStatus(204);
+};
 
 exports.listForChat = async (req, res) => {
   try {
@@ -51,18 +84,8 @@ exports.postMessage = async (req, res) => {
     // Populate sender details before emitting
     message = await message.populate('from', 'name email');
 
-    // Emit to chat room & participant personal rooms in real time
-    const io = getIO();
-    if (io) {
-      io.to(String(chatId)).emit('new_message', message);
-      if (chat.participants) {
-        chat.participants.forEach((pId) => {
-          io.to(String(pId)).emit('new_message', message);
-        });
-      }
-    }
-
     res.status(201).json(message);
+    deliverMessage(getIO(), chat.participants, req.user.id, message);
   } catch (err) {
     console.error('message.postMessage', err);
     res.status(500).json({ msg: 'Server error' });
@@ -73,9 +96,11 @@ exports.markRead = async (req, res) => {
   try {
     const message = await Message.findById(req.params.id);
     if (!message) return res.status(404).json({ msg: 'Message not found' });
+    if (!await Chat.exists({ _id: message.chat, participants: req.user.id })) return res.sendStatus(403);
     if (!message.readBy.map(String).includes(req.user.id)) {
       message.readBy.push(req.user.id);
       await message.save();
+      getIO()?.to(String(req.user.id)).emit('messages_read', { chatId: message.chat });
     }
     res.json(message);
   } catch (err) {
@@ -116,7 +141,6 @@ exports.deleteMessage = async (req, res) => {
 
       if (io) {
         const payload = { messageId: id, chatId: message.chat, message, mode: 'everyone' };
-        io.to(String(message.chat)).emit('message_deleted', payload);
         chat.participants.forEach((pId) => {
           io.to(String(pId)).emit('message_deleted', payload);
         });

@@ -115,6 +115,12 @@ export default function Login() {
       return;
     }
     clearStudySession();
+    const inbox = location.state?.inbox;
+    if (typeof inbox === "string" && /^\/(student|faculty)\/messages\?chat=[a-f0-9]{24}$/i.test(inbox)
+      && inbox.startsWith("/" + role + "/")) {
+      window.location.href = inbox;
+      return;
+    }
     if (role === "admin") window.location.href = "/admin";
     else if (role === "faculty") window.location.href = "/faculty";
     else window.location.href = "/student";

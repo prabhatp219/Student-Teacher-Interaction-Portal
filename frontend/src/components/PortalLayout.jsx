@@ -4,9 +4,13 @@ import PropTypes from "prop-types";
 import { AuthContext } from "../context/AuthContext";
 import Icon from "./PortalIcon";
 import "../styles/PortalLayout.css";
+import "../styles/MessageAlerts.css";
+import useMessageAlerts from "../utils/useMessageAlerts";
 
 export default function PortalLayout({ role }) {
   const { user, logout } = useContext(AuthContext);
+  const alerts = useMessageAlerts(user._id);
+  const badge = alerts.total > 99 ? "99+" : alerts.total;
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const drawer = useRef(null);
@@ -30,6 +34,7 @@ export default function PortalLayout({ role }) {
         className={({ isActive }) => isActive || (icon === "assignments" && pathname.startsWith("/faculty/assignment/")) ? "current" : ""}
         onClick={() => drawer.current.close()}>
         <Icon name={icon} />{label}
+        {icon === "messages" && alerts.total > 0 && <span className="portal-count">{badge}</span>}
       </NavLink>)}
     </nav>
     <div className="portal-account">
@@ -44,11 +49,21 @@ export default function PortalLayout({ role }) {
   return <div className={"portal-root portal-" + role}>
     <aside>{nav}</aside>
     <div className="portal-top"><button aria-label="Open menu" onClick={() => drawer.current.showModal()}>
-      <Icon name="menu" /></button>EduPortal</div>
+      <Icon name="menu" /></button>EduPortal
+      {alerts.total > 0 && <NavLink className="portal-count" to={home + "/messages"} aria-label={alerts.total + " unread messages"}>
+        <Icon name="messages" size={16} />{badge}
+      </NavLink>}
+    </div>
     <dialog aria-label="Navigation" ref={drawer} onClick={e => {
       if (e.target === drawer.current) drawer.current.close();
     }}>{nav}</dialog>
-    <div className="portal-view" key={pathname}><Outlet /></div>
+    <div className="portal-view" key={pathname}><Outlet context={alerts} /></div>
+    {alerts.toast && <div className="message-toast" role="status">
+      <NavLink to={home + "/messages?chat=" + alerts.toast.chatId} onClick={alerts.dismiss}>
+        <strong>New message from {alerts.toast.name}</strong><span>Open conversation →</span>
+      </NavLink>
+      <button aria-label="Dismiss notification" onClick={alerts.dismiss}><Icon name="close" size={18} /></button>
+    </div>}
   </div>;
 }
 PortalLayout.propTypes = { role: PropTypes.oneOf(["student", "faculty"]).isRequired };

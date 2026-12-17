@@ -1,0 +1,19 @@
+﻿.portal-count {
+  margin-left: auto; background: #cce5ff; color: #123766; min-width: 22px;
+  text-align: center; border-radius: 12px; padding: 2px 6px; font-size: 12px;
+}
+.portal-top a.portal-count { display: flex; align-items: center; gap: 6px; padding: 5px 10px; }
+.message-toast {
+  position: fixed; top: 18px; right: 18px; max-width: calc(100% - 36px); width: 336px;
+  background: white; border: 1px solid #cddbea; border-radius: 14px; color: #163155;
+  box-shadow: 0 10px 40px #11294928; display: flex; align-items: center; gap: 8px; z-index: 50;
+}
+.message-toast a { padding: 17px; display: grid; gap: 4px; flex: 1; font-size: 14px; overflow-wrap: anywhere; }
+.message-toast span { color: #1857ac; font-size: 13px; }
+.message-toast button { padding: 13px; }
+.push-settings button { display: flex; align-items: center; gap: 6px; padding-top: 9px; font-size: 13px; color: #2159a8; font-weight: 600; }
+.push-settings button[aria-pressed=true] { color: #126451; }
+.push-settings button:disabled { opacity: .65; }
+.push-settings small, .push-hint { display: block; font-size: 12px; color: #526782; margin-top: 6px; }
+.messages-sidebar .inbox-head { flex: none; }
+@media (max-height: 430px) { .messages-sidebar { overflow: auto; } .inbox-list { flex: none; } }

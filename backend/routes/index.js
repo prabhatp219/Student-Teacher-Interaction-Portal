@@ -18,7 +18,7 @@ try { router.use('/submissions', require('./submission.routes')); } catch (e) {}
 try { router.use('/attendance', require('./attendance.routes')); } catch (e) {}
 try { router.use('/announcements', require('./announcement.routes')); } catch (e) {}
 try { router.use('/chats', require('./chat.routes')); } catch (e) {}
-try { router.use('/messages', require('./message.routes')); } catch (e) {}
+router.use('/messages', require('./message.routes'));
 try { router.use('/notifications', require('./notification.routes')); } catch (e) {}
 try { router.use('/admin', require('./admin.routes')); } catch (e) {}
 try {

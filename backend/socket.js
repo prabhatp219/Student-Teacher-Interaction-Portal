@@ -1,67 +1,51 @@
-// backend/socket.js
-const { Server } = require('socket.io');
+﻿const { Server } = require("socket.io");
+const jwt = require("jsonwebtoken");
+const Chat = require("./models/Chat");
+const User = require("./models/User");
 
-let io = null;
-
-const initSocket = (httpServer) => {
-  io = new Server(httpServer, {
-    cors: {
-      origin: true, // Dynamically reflect origin to support localhost & Vercel
-      methods: ['GET', 'POST'],
-      credentials: true,
-    },
-    transports: ['polling', 'websocket'],
+let io;
+const initSocket = server => {
+  io = new Server(server, {
+    cors: { origin: true, credentials: true },
+    transports: ["polling", "websocket"],
   });
 
-  io.on('connection', (socket) => {
-    // Join user-specific room
-    socket.on('setup', (userId) => {
-      if (userId) {
-        socket.join(String(userId));
-        socket.emit('connected');
-      }
-    });
-
-    // Join chat room
-    socket.on('join_chat', (chatId) => {
-      if (chatId) {
-        socket.join(String(chatId));
-      }
-    });
-
-    // Leave chat room
-    socket.on('leave_chat', (chatId) => {
-      if (chatId) {
-        socket.leave(String(chatId));
-      }
-    });
-
-    // Typing indicators
-    socket.on('typing', ({ chatId, userName }) => {
-      if (chatId) {
-        socket.to(String(chatId)).emit('user_typing', { chatId, userName });
-      }
-    });
-
-    socket.on('stop_typing', ({ chatId }) => {
-      if (chatId) {
-        socket.to(String(chatId)).emit('user_stop_typing', { chatId });
-      }
-    });
-
-    socket.on('disconnect', () => {
-      // socket disconnected
-    });
+  io.use(async (socket, next) => {
+    try {
+      const token = jwt.verify(socket.handshake.auth.token, process.env.JWT_SECRET);
+      const user = await User.findOne({ _id: token.id, isActive: { $ne: false } }).select("name");
+      if (!user) return next(new Error("Unauthorized"));
+      socket.data = { userId: String(user._id), name: user.name, expires: token.exp };
+      next();
+    } catch {
+      next(new Error("Unauthorized"));
+    }
   });
 
+  io.on("connection", socket => {
+    const { userId, name, expires } = socket.data;
+    socket.join(userId);
+    const timer = setTimeout(() => socket.disconnect(true), expires * 1000 - Date.now());
+    socket.on("disconnect", () => clearTimeout(timer));
+
+    socket.on("join_chat", async chatId => {
+      if (typeof chatId !== "string" || !/^[a-f\d]{24}$/i.test(chatId)) return;
+      try {
+        if (await Chat.exists({ _id: chatId, participants: userId })) socket.join("chat:" + chatId);
+      } catch {
+        console.warn("Could not verify chat membership");
+      }
+    });
+    socket.on("leave_chat", chatId => socket.leave("chat:" + chatId));
+    for (const event of ["typing", "stop_typing"]) {
+      socket.on(event, payload => {
+        const chatId = payload?.chatId;
+        if (typeof chatId !== "string" || !socket.rooms.has("chat:" + chatId)) return;
+        socket.to("chat:" + chatId).emit("user_" + event, { chatId, userName: name });
+      });
+    }
+  });
   return io;
 };
 
-const getIO = () => {
-  return io;
-};
-
-module.exports = {
-  initSocket,
-  getIO,
-};
+module.exports = { initSocket, getIO: () => io };
