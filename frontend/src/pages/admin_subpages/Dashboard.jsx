@@ -1,3 +1,5 @@
-export default function AdminUsers() {
-  return <h1>Dashboard</h1>;
+﻿import Overview from "../../components/Overview";
+
+export default function Dashboard() {
+  return <Overview role="admin" />;
 }

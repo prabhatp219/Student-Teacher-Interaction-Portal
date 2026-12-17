@@ -39,9 +39,10 @@
    ============================================= */
 
 .admin-sidebar {
-  width: 250px;
-  min-width: 250px;
-  background: #1e293b;
+  width: 236px;
+  min-width: 236px;
+  overflow-y: auto;
+  background: #122238;
   border-right: 1px solid #334155;
   display: flex;
   flex-direction: column;
@@ -80,7 +81,7 @@
 
 .sidebar-brand-role {
   font-size: 11px;
-  color: #64748b;
+  color: #aebfd6;
   margin: 2px 0 0 0;
   font-weight: 500;
   text-transform: uppercase;
@@ -96,7 +97,7 @@
 .sidebar-section-label {
   font-size: 10px;
   font-weight: 700;
-  color: #475569;
+  color: #aebfd6;
   letter-spacing: 1px;
   text-transform: uppercase;
   padding: 0 12px;
@@ -119,7 +120,7 @@
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
-  color: #94a3b8;
+  color: #b6c5d9;
   transition: all 0.15s ease;
   cursor: pointer;
 }
@@ -130,7 +131,8 @@
 }
 
 .sidebar-nav-item.active {
-  background: #1d4ed8;
+  background: #25436b;
+  box-shadow: inset 3px 0 #7bbaff;
   color: #fff;
   font-weight: 600;
 }
@@ -143,7 +145,7 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  color: #64748b;
+  color: #aebfd6;
   transition: color 0.15s;
 }
 
@@ -161,7 +163,7 @@
   border-radius: 8px;
   border: 1px solid #334155;
   background: transparent;
-  color: #64748b;
+  color: #aebfd6;
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;

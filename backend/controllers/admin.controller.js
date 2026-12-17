@@ -74,10 +74,11 @@ exports.importUsers = async (req, res) => {
 
 exports.getReports = async (req, res) => {
   try {
-    // stub: return simple counts. Replace with richer analytics later.
-    const userCount = await User.countDocuments();
-    const logsCount = await Log.countDocuments();
-    res.json({ users: userCount, logs: logsCount });
+    const [users, logs, students, faculty] = await Promise.all([
+      User.countDocuments(), Log.countDocuments(),
+      User.countDocuments({ role: "student" }), User.countDocuments({ role: "faculty" }),
+    ]);
+    res.json({ users, logs, students, faculty });
   } catch (err) {
     console.error('admin.getReports', err);
     res.status(500).json({ msg: 'Server error' });

@@ -1,0 +1,64 @@
+.manage {
+  container-type: inline-size; width: 100%; max-width: 1180px; margin: 0 auto; color: #172a43;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+}
+.manage-title, .manage-tools, .manage-actions, .manage-buttons, .manage-panel footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.manage-title { justify-content: space-between; margin-bottom: 24px; }
+.manage h1 { font-size: clamp(27px, 3vw, 34px); line-height: 1.3; font-weight: 700; letter-spacing: -.035em; }
+.manage h2 { font-size: 20px; letter-spacing: -.02em; font-weight: 650; }
+.manage-title p, .manage-dialog p { color: #586b83; font-size: 14px; margin-top: 6px; line-height: 1.55; }
+.manage button, .manage a { font-size: 14px; font-weight: 600; }
+.manage button:disabled { opacity: .5; cursor: default; }
+.manage-panel { background: white; border: 1px solid #dbe4ee; border-radius: 14px; overflow: hidden; }
+.manage-tools { padding: 18px 22px; }
+.manage input, .manage select, .manage textarea {
+  min-width: 0; max-width: 100%; border: 1px solid #ccd8e6; border-radius: 9px; color: #223856;
+  padding: 10px 12px; background: #fff; font-size: 14px; font-weight: 400; line-height: 1.5;
+}
+.manage :is(input, select, textarea):focus { outline: 3px solid #dceaff; border-color: #5a92dd; }
+.manage :is(input,textarea)::placeholder { color: #697b92; }
+.manage-tools input { flex: 1 1 240px; max-width: 400px; }
+.manage-tools select { flex: 0 1 auto; }
+.manage-row { display: grid; align-items: center; padding: 16px 22px; font-size: 14px; color: #415674; gap: 14px; overflow-wrap: anywhere; border-top: 1px solid #e5ebf3; }
+.manage-row strong { color: #192d48; font-weight: 600; }
+.manage-row small { display: block; font-size: 13px; margin-top: 3px; color: #61728a; }
+.manage-labels { background: #f5f8fc; font-size: 12px; color: #50647e; font-weight: 600; padding-block: 13px; }
+.manage-badge { display: inline-block; justify-self: start; font-weight: 600; font-size: 12px; padding: 5px 10px; color: #096447; background: #e3f7ef; border-radius: 7px; }
+.manage-badge.neutral { background: #edf1f7; color: #53647a; }
+.manage-actions button { padding: 5px 0; color: #2059ac; font-size: 13px; }
+.manage-actions .danger { color: #ad2d43; }
+.manage-actions button:hover, .registry-toggle:hover { text-decoration: underline; }
+.manage-panel footer { padding: 16px 22px; border-top: 1px solid #e5ebf3; color: #586b83; font-size: 13px; justify-content: space-between; }
+.manage-dialog { border-radius: 16px; margin: auto; width: min(94%, 520px); max-height: 90dvh; padding: 24px; color: #172a43; overflow-wrap: anywhere; box-shadow: 0 18px 60px #0f284333; }
+.manage-dialog::backdrop { background: #0b1d3880; }
+.manage-dialog .manage-title { margin-bottom: 16px; }
+.manage-dialog .manage-title button { padding: 6px; color: #52677e; }
+.manage-buttons { justify-content: flex-end; margin-top: 22px; }
+.manage-buttons button, .manage-primary, .manage-danger, .manage-secondary { padding: 10px 16px; border-radius: 9px; color: #405674; background: #eff3f8; }
+.manage .manage-primary { color: white; background: #205bb6; }
+.manage .manage-primary:hover { background: #194991; }
+.manage .manage-danger { color: white; background: #ac273d; }
+.manage [role=alert], .manage [role=status] { font-size: 14px; padding: 12px 16px; background: #fae9ed; color: #9a2338; border-radius: 8px; margin-bottom: 14px; overflow-wrap: anywhere; }
+.manage [role=status] { background: #e3f7ef; color: #096447; }
+@container (max-width: 690px) {
+  .manage-title { margin-bottom: 16px; }
+  .manage-row, .manage-panel footer, .manage-tools { padding: 14px; gap: 10px; }
+  .manage-labels { display: none; }
+  .manage-tools input { flex-basis: 100%; max-width: none; }
+  .manage-tools select { flex: 1 1 106px; padding-inline: 7px; font-size: 13px; }
+}
+
+.manage.create-account { max-width: 900px; }
+.create-account .admin-form { gap: 22px; padding: clamp(18px, 3vw, 34px); }
+.create-account .admin-form-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.create-account .admin-password-group input { padding-right: 48px; }
+.create-account .admin-form-select { appearance: auto; }
+.create-account .manage-buttons { border-top: 1px solid #e0e6ef; padding-top: 20px; margin-top: 4px; }
+.create-account .manage-primary { display: flex; align-items: center; gap: 8px; }
+.create-account .admin-status { margin: 12px; }
+@container (max-width: 610px) { .create-account .admin-form-row { grid-template-columns: 1fr; } }
+
+@media (max-width: 480px) {
+  .management-header .admin-header-user-info { display: none; }
+  .management-header .admin-header-right { margin-left: 10px; }
+}

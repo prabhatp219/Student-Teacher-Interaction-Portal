@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { api } from '../utils/api';
 import { connectSocket, getSocket } from '../utils/socket';
+import Icon from '../components/PortalIcon';
 import '../styles/Messages.css';
 
 export default function MessagesPage() {
+  const [search, setSearch] = useState('');
+  const [people, setPeople] = useState(false);
   const [me, setMe] = useState(null);
   const [chats, setChats] = useState([]);
   const [contacts, setContacts] = useState([]);
@@ -22,6 +25,7 @@ export default function MessagesPage() {
   const [deleteModalTarget, setDeleteModalTarget] = useState(null); // { type: 'chat'|'message', item: obj }
 
   const messagesEndRef = useRef(null);
+  const chatRequest = useRef(0);
   const activeRef = useRef(null);       // keeps active chat accessible inside socket listeners
   const meRef = useRef(null);           // keeps me accessible inside socket listeners
   const typingTimerRef = useRef(null);
@@ -33,12 +37,12 @@ export default function MessagesPage() {
   // Helper: get the other participant in a chat
   const getOther = (chat) => {
     if (!chat?.participants) return null;
-    return chat.participants.find((p) => String(p._id || p) !== String(meRef.current?._id));
+    return chat.participants.find((p) => p && String(p._id || p) !== String(me?._id));
   };
 
   // Helper: find existing chat for a contact
-  const findChatForContact = (contactId) =>
-    chats.find((c) => c.participants?.some((p) => String(p._id || p) === String(contactId)));
+  const findChatForContact = useCallback((contactId) =>
+    chats.find((c) => c.participants?.some((p) => p && String(p._id || p) === String(contactId))), [chats]);
 
   // ─── Initial data fetch ───────────────────────────────────────────────────
   useEffect(() => {
@@ -55,6 +59,7 @@ export default function MessagesPage() {
         if (cancelled) return;
         setMe(meRes.data);
         setChats(chatRes.data || []);
+        setPeople(!chatRes.data?.length);
         setContacts(contactRes.data || []);
       } catch {
         if (!cancelled) setError('Could not load messages. Please refresh and try again.');
@@ -104,7 +109,7 @@ export default function MessagesPage() {
       });
     };
 
-    const onMessageDeleted = ({ messageId, chatId, message, mode }) => {
+    const onMessageDeleted = ({ messageId, chatId, mode }) => {
       if (activeRef.current && String(chatId) === String(activeRef.current._id)) {
         setMessages((prev) => {
           if (mode === 'everyone') {
@@ -168,7 +173,7 @@ export default function MessagesPage() {
     return () => {
       socket.emit('leave_chat', active._id);
     };
-  }, [active?._id]);
+  }, [active]);
 
   // ─── Auto-scroll to bottom of messages ───────────────────────────────────
   useEffect(() => {
@@ -177,17 +182,22 @@ export default function MessagesPage() {
 
   // ─── Open an existing chat ────────────────────────────────────────────────
   const openChat = useCallback(async (chat) => {
+    const request = ++chatRequest.current;
+    setMessages([]);
     setActive(chat);
+    setPeople(false);
+    setSearch('');
+    if (activeRef.current?._id !== chat._id) setText('');
     setMobileView('chat');
     setError('');
     setLoadingMessages(true);
     try {
       const res = await api.get(`/messages/chat/${chat._id}`);
-      setMessages(res.data || []);
+      if (request === chatRequest.current) setMessages(res.data || []);
     } catch {
-      setError('Could not load conversation messages.');
+      if (request === chatRequest.current) setError('Could not load conversation messages.');
     } finally {
-      setLoadingMessages(false);
+      if (request === chatRequest.current) setLoadingMessages(false);
     }
   }, []);
 
@@ -210,7 +220,7 @@ export default function MessagesPage() {
     } catch (err) {
       setError(err.response?.data?.msg || 'Could not start conversation with this contact.');
     }
-  }, [chats, openChat]);
+  }, [findChatForContact, openChat]);
 
   // ─── Handle typing emission ───────────────────────────────────────────────
   const handleTyping = (e) => {
@@ -241,6 +251,7 @@ export default function MessagesPage() {
 
     try {
       const res = await api.post(`/messages/chat/${active._id}`, { text: trimmed });
+      if (activeRef.current?._id !== active._id) return;
       const newMsg = { ...res.data, from: meRef.current };
       setMessages((prev) => {
         if (prev.some((m) => String(m._id) === String(newMsg._id))) return prev;
@@ -248,7 +259,7 @@ export default function MessagesPage() {
       });
     } catch (err) {
       setError(err.response?.data?.msg || 'Message could not be sent. Please try again.');
-      setText(trimmed);
+      if (activeRef.current?._id === active._id) setText(trimmed);
     } finally {
       setSending(false);
     }
@@ -289,6 +300,10 @@ export default function MessagesPage() {
     }
   };
 
+  const entries = (people ? contacts : chats).filter(item => {
+    const person = people ? item : getOther(item);
+    return [person?.name, person?.email].join(" ").toLowerCase().includes(search.trim().toLowerCase());
+  });
   const activeOther = active ? getOther(active) : null;
 
   if (loading) {
@@ -304,105 +319,43 @@ export default function MessagesPage() {
     <div className={`messages-layout ${mobileView === 'chat' ? 'view-chat' : 'view-list'}`}>
       {/* ── Sidebar ── */}
       <aside className="messages-sidebar">
-        <div className="sidebar-header">
-          <h2>💬 Messages</h2>
-        </div>
-
-        {error && (
-          <div className="messages-alert-error" role="alert">
-            <span>{error}</span>
-            <button className="alert-dismiss-btn" onClick={() => setError('')} aria-label="Dismiss error">✕</button>
-          </div>
-        )}
-
-        {/* Contacts */}
-        <div className="messages-section">
-          <div className="section-title">
-            <h3>Eligible Contacts</h3>
-            <span className="badge">{contacts.length}</span>
-          </div>
-          <div className="contact-list">
-            {contacts.length === 0
-              ? <p className="empty-subtext">No eligible contacts in your courses.</p>
-              : contacts.map((contact) => {
-                  const isActive = activeOther && String(activeOther._id) === String(contact._id);
-                  return (
-                    <button
-                      key={contact._id}
-                      className={`contact-item ${isActive ? 'active' : ''}`}
-                      onClick={() => startChat(contact)}
-                      aria-label={`Chat with ${contact.name}`}
-                    >
-                      <div className="avatar-circle">{contact.name?.charAt(0).toUpperCase()}</div>
-                      <div className="contact-info">
-                        <div className="contact-name-row">
-                          <span className="contact-name">{contact.name}</span>
-                          <span className="role-tag">{contact.role}</span>
-                        </div>
-                        <span className="contact-email">{contact.email}</span>
-                      </div>
-                    </button>
-                  );
-                })}
+        <div className="inbox-head">
+          <h1>Messages</h1>
+          <input type="search" placeholder="Search by name or email" aria-label="Search by name or email" value={search} onChange={e => setSearch(e.target.value)} />
+          <div className="inbox-tabs">
+            <button aria-pressed={!people} onClick={() => setPeople(false)}>Conversations ({chats.length})</button>
+            <button aria-pressed={people} onClick={() => setPeople(true)}>Contacts ({contacts.length})</button>
           </div>
         </div>
-
-        {/* Conversations */}
-        <div className="messages-section">
-          <div className="section-title">
-            <h3>Recent Conversations</h3>
-            <span className="badge">{chats.length}</span>
-          </div>
-          <div className="conversation-list">
-            {chats.length === 0
-              ? <p className="empty-subtext">No conversations yet.</p>
-              : chats.map((chat) => {
-                  const other = getOther(chat);
-                  const isActive = active?._id === chat._id;
-                  const unread = unreadCounts[String(chat._id)] || 0;
-                  return (
-                    <div key={chat._id} className={`conversation-item-wrapper ${isActive ? 'active' : ''}`}>
-                      <button
-                        className="conversation-item"
-                        onClick={() => openChat(chat)}
-                        aria-label={`Open conversation with ${other?.name || 'User'}`}
-                      >
-                        <div className="avatar-circle conversation-avatar">
-                          {other?.name?.charAt(0).toUpperCase() || '💬'}
-                        </div>
-                        <div className="contact-info">
-                          <div className="contact-name-row">
-                            <span className="contact-name">{other?.name || 'Conversation'}</span>
-                            {unread > 0 && <span className="unread-badge">{unread}</span>}
-                          </div>
-                          <span className="contact-email">{other?.email || ''}</span>
-                        </div>
-                      </button>
-                      <button
-                        className="chat-delete-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteModalTarget({ type: 'chat', item: chat });
-                        }}
-                        title="Delete Chat"
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                  );
-                })}
-          </div>
+        <div className="inbox-list">
+          {entries.map(item => {
+            const person = people ? item : getOther(item);
+            const name = person?.name || "Unknown user";
+            const unread = !people && unreadCounts[item._id];
+            return <div key={item._id} className={"inbox-item" + (activeOther?._id === person?._id ? " chosen" : "")}>
+              <button className="inbox-person" onClick={() => people ? startChat(item) : openChat(item)}>
+                <span className="avatar-circle">{name[0].toUpperCase()}</span>
+                <span><strong>{name}</strong><small>{person?.email}</small></span>
+                {unread > 0 && <b>{unread}</b>}
+              </button>
+              {!people && <button className="inbox-delete" aria-label={"Delete chat with " + name}
+                onClick={() => setDeleteModalTarget({ type: "chat", item })}><Icon name="trash" size={16} /></button>}
+            </div>;
+          })}
+          {!entries.length && <p>{search ? "No matches found." : people ? "No contacts in your courses yet." : "Select Contacts to start a conversation."}</p>}
         </div>
       </aside>
+      {error && <div className="messages-alert-error" role="alert">{error}
+        <button onClick={() => setError("")} aria-label="Dismiss error"><Icon name="close" /></button>
+      </div>}
 
-      {/* ── Conversation pane ── */}
       <section className="messages-main">
         {active ? (
           <div className="chat-window">
             {/* Header */}
             <header className="chat-header">
               <button className="mobile-back-btn" onClick={() => setMobileView('list')} aria-label="Back">← Back</button>
-              <div className="avatar-circle header-avatar">{activeOther?.name?.charAt(0).toUpperCase() || '👤'}</div>
+              <div className="avatar-circle header-avatar">{activeOther?.name?.charAt(0).toUpperCase() || '?'}</div>
               <div className="chat-header-info">
                 <h3>{activeOther?.name || 'Conversation'}</h3>
                 <span className="header-subtitle">
@@ -415,7 +368,7 @@ export default function MessagesPage() {
                 onClick={() => setDeleteModalTarget({ type: 'chat', item: active })}
                 title="Delete Conversation"
               >
-                🗑️ Delete Chat
+                <Icon name="trash" size={18} />
               </button>
             </header>
 
@@ -428,7 +381,7 @@ export default function MessagesPage() {
                 </div>
               ) : messages.length === 0 ? (
                 <div className="chat-empty-state">
-                  <div className="empty-icon">👋</div>
+                  <div className="empty-icon"><Icon name="messages" size={28} /></div>
                   <h4>No messages yet</h4>
                   <p>Send a message below to start the conversation with {activeOther?.name || 'this contact'}.</p>
                 </div>
@@ -441,7 +394,7 @@ export default function MessagesPage() {
                     <div key={msg._id} className={`message-bubble-row ${isMine ? 'mine' : 'theirs'}`}>
                       <div className={`message-bubble ${isDeleted ? 'deleted' : ''}`}>
                         <p className="message-text">
-                          {isDeleted ? <i>🚫 This message was deleted</i> : msg.text}
+                          {isDeleted ? <i>This message was deleted</i> : msg.text}
                         </p>
                         {msg.createdAt && (
                           <span className="message-timestamp">
@@ -454,7 +407,7 @@ export default function MessagesPage() {
                             onClick={() => setDeleteModalTarget({ type: 'message', item: msg })}
                             title="Delete Message"
                           >
-                            🗑️
+                            <Icon name="trash" size={15} />
                           </button>
                         )}
                       </div>
@@ -480,21 +433,21 @@ export default function MessagesPage() {
                 placeholder="Type a message…"
                 value={text}
                 onChange={handleTyping}
-                disabled={sending}
+                disabled={sending || loadingMessages}
                 aria-label="Type message"
                 autoComplete="off"
               />
-              <button type="submit" className="chat-send-btn" disabled={!text.trim() || sending} aria-label="Send">
-                {sending ? 'Sending…' : 'Send ➤'}
+              <button type="submit" className="chat-send-btn" disabled={!text.trim() || sending || loadingMessages} aria-label="Send">
+                {sending ? 'Sending…' : <><Icon name="send" size={17} /> Send</>}
               </button>
             </form>
           </div>
         ) : (
           <div className="chat-no-active">
             <div className="no-active-content">
-              <span className="no-active-icon">💬</span>
-              <h3>No Conversation Selected</h3>
-              <p>Pick a contact or an existing conversation from the list to start messaging in real time.</p>
+              <span className="no-active-icon"><Icon name="messages" size={28} /></span>
+              <h3>Select a conversation</h3>
+              <p>Open an existing chat or choose someone from Contacts.</p>
             </div>
           </div>
         )}
@@ -503,7 +456,7 @@ export default function MessagesPage() {
       {/* ── Deletion Choice Modal (WhatsApp Style) ── */}
       {deleteModalTarget && (
         <div className="delete-modal-overlay" onClick={() => setDeleteModalTarget(null)}>
-          <div className="delete-modal-content" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Confirm deletion" className="delete-modal-content" onClick={(e) => e.stopPropagation()}>
             <h3>Delete {deleteModalTarget.type === 'chat' ? 'Chat' : 'Message'}?</h3>
             <p>
               {deleteModalTarget.type === 'chat'

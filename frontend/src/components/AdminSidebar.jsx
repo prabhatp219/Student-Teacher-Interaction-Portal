@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 // AdminSidebar.jsx
 import { NavLink, useNavigate } from "react-router-dom";
 import { useContext } from "react";
@@ -63,17 +64,6 @@ const NAV_ITEMS = [
       </svg>
     ),
   },
-  {
-    to: "/admin/reports",
-    label: "Reports",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <line x1="18" y1="20" x2="18" y2="10"/>
-        <line x1="12" y1="20" x2="12" y2="4"/>
-        <line x1="6" y1="20" x2="6" y2="14"/>
-      </svg>
-    ),
-  },
 ];
 
 export default function AdminSidebar({ isOpen, onClose }) {
@@ -103,7 +93,7 @@ export default function AdminSidebar({ isOpen, onClose }) {
           </svg>
         </div>
         <div>
-          <p className="sidebar-brand-name">EduHub</p>
+          <p className="sidebar-brand-name">EduPortal</p>
           <p className="sidebar-brand-role">Admin Panel</p>
         </div>
       </div>
@@ -147,3 +137,5 @@ export default function AdminSidebar({ isOpen, onClose }) {
     </aside>
   );
 }
+
+AdminSidebar.propTypes = { isOpen: PropTypes.bool.isRequired, onClose: PropTypes.func.isRequired };

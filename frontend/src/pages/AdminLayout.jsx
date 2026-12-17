@@ -4,6 +4,7 @@ import AdminSidebar from "../components/AdminSidebar";
 import AdminHeader from "../components/AdminHeader";
 import { Outlet, useLocation } from "react-router-dom";
 import "../styles/admin.css";
+import "../styles/Management.css";
 
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);

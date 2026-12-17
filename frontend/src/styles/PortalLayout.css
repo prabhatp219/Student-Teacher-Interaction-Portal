@@ -1,0 +1,34 @@
+﻿.portal-root {
+  display: grid; grid-template-columns: 236px minmax(0, 1fr);
+  height: 100dvh; background: #f5f7fb; font-family: Inter, "Segoe UI", system-ui, sans-serif;
+}
+.portal-root > aside, .portal-root > dialog { min-height: 0; background: #122238; }
+.portal-nav { display: flex; flex-direction: column; height: 100%; overflow: auto; padding: 29px 16px 21px; color: #b6c5d9; }
+.portal-brand, .portal-nav nav a, .portal-account, .portal-top { display: flex; align-items: center; gap: 12px; }
+.portal-brand { padding: 0 10px; font-size: 21px; font-weight: 700; letter-spacing: -.6px; color: white; }
+.portal-brand svg { color: #83c5ff; }
+.portal-brand button, .portal-top { display: none; }
+.portal-nav > p { margin: 44px 12px 14px; color: #93a9c5; font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: .13em; }
+.portal-nav nav { display: grid; gap: 6px; }
+.portal-nav nav a { padding: 13px 14px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+.portal-nav nav a:hover, .portal-nav button:hover { color: white; background: #203853; }
+.portal-nav nav a.current { background: #25436b; color: white; box-shadow: inset 3px 0 #7bbaff; }
+.portal-nav nav a.current svg { color: #96ccff; }
+.portal-account { margin-top: auto; padding: 20px 4px 0; border-top: 1px solid #304258; gap: 10px; }
+.portal-account > span { flex: none; width: 36px; line-height: 36px; border-radius: 50%; text-align: center; color: #123566; background: #cde5ff; font-weight: 700; font-size: 13px; }
+.portal-account div { flex: 1; min-width: 0; }
+.portal-account strong { color: white; font-size: 13px; font-weight: 600; display: block; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.portal-account small { font-size: 12px; text-transform: capitalize; }
+.portal-nav button, .portal-top button { padding: 8px; border-radius: 6px; }
+.portal-view { min-width: 0; overflow: auto; }
+.portal-faculty .portal-view:not(:has(.overview)), .portal-view:has(.student-courses-page) { background: white; padding: clamp(24px, 4vw, 60px); }
+.portal-view:has(.messages-layout) { padding: 24px; }
+.portal-root > dialog { margin: 0; width: 268px; height: 100dvh; max-height: none; padding: 0; color: white; }
+.portal-root > dialog::backdrop { background: #08182d77; }
+.portal-root > dialog .portal-brand button { display: block; margin-left: auto; }
+@media (max-width: 900px) {
+  .portal-root { grid-template-columns: minmax(0,1fr); grid-template-rows: 56px minmax(0,1fr); }
+  .portal-root > aside { display: none; }
+  .portal-top { display: flex; padding: 0 12px; background: #122238; color: white; font-weight: 650; }
+  .portal-root .portal-view:not(:has(.overview)) { padding: 16px 12px; }
+}

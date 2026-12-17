@@ -1,6 +1,6 @@
 ﻿import { useState } from "react";
 import PropTypes from "prop-types";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { FileList } from "./AssignmentFiles";
 import { responseTypes } from "../utils/assignment";
 import "../styles/AssignmentList.css";
@@ -19,13 +19,15 @@ function statusOf(a, student) {
 
 export default function AssignmentList({ assignments, singleCourse = false, renderWork }) {
   const [filter, setFilter] = useState("all");
-  const [course, setCourse] = useState("");
-  const [expanded, setExpanded] = useState(null);
+  const { state } = useLocation();
+  const [course, setCourse] = useState(state?.courseId || "");
+  const [expanded, setExpanded] = useState(state?.assignmentId || null);
   const [order, setOrder] = useState("newest");
   const student = Boolean(renderWork);
-  const courses = [...new Set(assignments.map(courseName))].sort();
+  const courses = new Map(assignments.map(a => [a.course?._id || courseName(a), courseName(a)]));
+  if (state?.courseId) courses.set(state.courseId, state.courseName);
   const rows = assignments.map(a => ({
-    a, status: statusOf(a, student), due: new Date(a.dueAt), matches: !course || courseName(a) === course,
+    a, status: statusOf(a, student), due: new Date(a.dueAt), matches: !course || (a.course?._id || courseName(a)) === course,
   }));
   const counts = { all: 0 };
   if (student) {
@@ -47,10 +49,11 @@ export default function AssignmentList({ assignments, singleCourse = false, rend
     {!singleCourse && <div className="al-heading">
       <h1>Assignments</h1>
       <div className="al-controls">
-      {courses.length > 1 && <select aria-label="Filter by course" value={course}
+      {(courses.size > 1 || state?.courseId) && <select aria-label="Filter by course" value={course}
         onChange={e => { setCourse(e.target.value); setFilter("all"); }}>
         <option value="">All courses</option>
-        {courses.map(name => <option key={name}>{name}</option>)}
+        {[...courses].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) =>
+          <option key={id} value={id}>{name}</option>)}
       </select>}
       {student && <select aria-label="Sort assignments" value={order} onChange={e => setOrder(e.target.value)}>
         <option value="newest">Newest posted</option>

@@ -1,5 +1,6 @@
 // AdminDashboard.jsx — Create User form
 import "../styles/admin.css";
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { api } from "../utils/api";
 
@@ -41,30 +42,15 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="admin-page-wrapper">
-      <div className="admin-form-card">
-
-        {/* Card Header */}
-        <div className="admin-card-header">
-          <div className="admin-card-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-              <circle cx="9" cy="7" r="4"/>
-              <line x1="19" y1="8" x2="19" y2="14"/>
-              <line x1="22" y1="11" x2="16" y2="11"/>
-            </svg>
-          </div>
-          <div>
-            <h2 className="admin-card-title">Create New User</h2>
-            <p className="admin-card-subtitle">Add a new student or faculty account to the system</p>
-          </div>
-        </div>
-
-        <div className="admin-card-divider" />
-
+    <main className="manage create-account">
+      <div className="manage-title">
+        <div><h1>Create user</h1><p>Add a student or faculty account to the portal.</p></div>
+        <Link to="/admin/users" className="manage-secondary">View users</Link>
+      </div>
+      <div className="manage-panel">
         {/* Status Message */}
         {status && (
-          <div className={`admin-status ${status.type}`}>
+          <div role={status.type === "error" ? "alert" : "status"} className={`admin-status ${status.type}`}>
             {status.type === "success" ? (
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
             ) : (
@@ -76,12 +62,13 @@ export default function AdminDashboard() {
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="admin-form">
+          <h2>Account details</h2>
           <div className="admin-form-row">
             <div className="admin-form-group">
-              <label className="admin-form-label">Full Name</label>
+              <label className="admin-form-label" htmlFor="new-name">Full name</label>
               <input
                 className="admin-form-input"
-                name="name"
+                id="new-name" name="name"
                 placeholder="e.g. Rahul Sharma"
                 value={form.name}
                 onChange={handleChange}
@@ -89,10 +76,10 @@ export default function AdminDashboard() {
               />
             </div>
             <div className="admin-form-group">
-              <label className="admin-form-label">Email Address</label>
+              <label className="admin-form-label" htmlFor="new-email">Email address</label>
               <input
                 className="admin-form-input"
-                name="email"
+                id="new-email" name="email"
                 type="email"
                 placeholder="e.g. rahul@college.edu"
                 value={form.email}
@@ -104,28 +91,28 @@ export default function AdminDashboard() {
 
           <div className="admin-form-row">
             <div className="admin-form-group">
-              <label className="admin-form-label">Temporary Password</label>
+              <label className="admin-form-label" htmlFor="new-password">Temporary password</label>
               <div className="admin-password-group">
                 <input
                   className="admin-form-input"
                   type={showPassword ? "text" : "password"}
-                  name="password"
+                  name="password" id="new-password" autoComplete="new-password"
                   placeholder="Min. 8 characters"
                   value={form.password}
                   onChange={handleChange}
                   required
                 />
-                <span className="admin-eye-icon" onClick={() => setShowPassword(!showPassword)}>
+                <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} className="admin-eye-icon" onClick={() => setShowPassword(!showPassword)}>
                   {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                </span>
+                </button>
               </div>
             </div>
 
             <div className="admin-form-group">
-              <label className="admin-form-label">Role</label>
+              <label className="admin-form-label" htmlFor="new-role">Role</label>
               <select
                 className="admin-form-select"
-                name="role"
+                id="new-role" name="role"
                 value={form.role}
                 onChange={handleChange}
               >
@@ -135,11 +122,11 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          <div className="admin-form-footer">
-            <button type="button" className="admin-btn-secondary" onClick={() => setForm({ name: "", email: "", password: "", role: "student" })}>
+          <div className="manage-buttons">
+            <button type="button" disabled={loading} onClick={() => setForm({ name: "", email: "", password: "", role: "student" })}>
               Clear
             </button>
-            <button type="submit" className="admin-btn-primary" disabled={loading}>
+            <button type="submit" className="manage-primary" disabled={loading}>
               {loading ? (
                 <>
                   <span className="admin-spinner" />
@@ -156,6 +143,6 @@ export default function AdminDashboard() {
         </form>
 
       </div>
-    </div>
+    </main>
   );
 }

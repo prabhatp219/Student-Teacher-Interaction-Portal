@@ -1,13 +1,16 @@
 // AdminHeader.jsx
+import PropTypes from "prop-types";
+import { useLocation } from "react-router-dom";
 import { useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
 import "../styles/admin.css";
 
 export default function AdminHeader({ onToggleSidebar }) {
+  const dashboard = useLocation().pathname === "/admin/dashboard";
   const { user } = useContext(AuthContext);
 
   return (
-    <header className="admin-header">
+    <header className={dashboard ? "admin-header" : "admin-header management-header"}>
       <div className="admin-header-left">
         {/* Hamburger — only visible on mobile */}
         <button
@@ -23,8 +26,8 @@ export default function AdminHeader({ onToggleSidebar }) {
         </button>
 
         <div>
-          <h2 className="admin-header-title">Admin Dashboard</h2>
-          <p className="admin-header-subtitle">Manage users, courses and system settings</p>
+          <h2 className="admin-header-title">{dashboard ? "Admin Dashboard" : "Administration"}</h2>
+          {dashboard && <p className="admin-header-subtitle">Manage users, courses and system settings</p>}
         </div>
       </div>
 
@@ -40,3 +43,5 @@ export default function AdminHeader({ onToggleSidebar }) {
     </header>
   );
 }
+
+AdminHeader.propTypes = { onToggleSidebar: PropTypes.func.isRequired };
