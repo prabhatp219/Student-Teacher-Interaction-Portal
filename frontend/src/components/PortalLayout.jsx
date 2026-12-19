@@ -1,5 +1,6 @@
 ﻿import { useContext, useRef } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import LogoutButton from "./LogoutButton";
 import PropTypes from "prop-types";
 import { AuthContext } from "../context/AuthContext";
 import Icon from "./PortalIcon";
@@ -8,10 +9,9 @@ import "../styles/MessageAlerts.css";
 import useMessageAlerts from "../utils/useMessageAlerts";
 
 export default function PortalLayout({ role }) {
-  const { user, logout } = useContext(AuthContext);
+  const { user } = useContext(AuthContext);
   const alerts = useMessageAlerts(user._id);
   const badge = alerts.total > 99 ? "99+" : alerts.total;
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const drawer = useRef(null);
   const student = role === "student";
@@ -40,9 +40,9 @@ export default function PortalLayout({ role }) {
     <div className="portal-account">
       <span>{user.name?.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase()}</span>
       <div><strong>{user.name}</strong><small>{role}</small></div>
-      <button aria-label="Log out" title="Log out" onClick={() => { logout(); navigate("/login", { replace: true }); }}>
+      <LogoutButton>
         <Icon name="logout" size={18} />
-      </button>
+      </LogoutButton>
     </div>
   </div>;
 
